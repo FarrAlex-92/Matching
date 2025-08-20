@@ -1,0 +1,310 @@
+
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Memory Matching Game</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* General body and font styling */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #e0f7fa;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        /* Main game container styling */
+        .game-container {
+            background-color: #ffffff;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            max-width: 90%;
+            width: 600px;
+        }
+
+        /* Title styling */
+        h1 {
+            color: #00796b;
+            font-size: 2.5rem;
+            margin-bottom: 20px;
+        }
+
+        /* Instructions and status message styling */
+        #game-status {
+            font-size: 1.2rem;
+            color: #004d40;
+            margin-bottom: 20px;
+            min-height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Grid layout for the game board */
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        /* Styling for a single card */
+        .card {
+            background-color: #80cbc4;
+            height: 100px;
+            border-radius: 15px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 3rem;
+            color: #ffffff;
+            cursor: pointer;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.5s ease;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        /* Card flip animation */
+        .card.flipped {
+            transform: rotateY(180deg);
+        }
+
+        /* Front and back of the card */
+        .card-inner {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            backface-visibility: hidden;
+            border-radius: 15px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 3rem;
+        }
+
+        .card-front {
+            background-color: #80cbc4;
+            color: transparent; /* Hide the emoji */
+        }
+        
+        .card-back {
+            background-color: #26a69a;
+            color: white; /* Show the emoji */
+            transform: rotateY(180deg);
+        }
+
+        /* Matched card styling */
+        .card.matched .card-inner {
+            transform: none; /* Keep the matched cards flipped */
+        }
+
+        .card.matched {
+            opacity: 0.6;
+            cursor: default;
+        }
+
+        /* Styling for the restart button */
+        #restart-button {
+            background-color: #ffb74d;
+            border: none;
+            color: white;
+            padding: 15px 30px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background-color 0.3s ease, transform 0.2s ease;
+            box-shadow: 0 5px 10px rgba(0, 0, 0, 0.2);
+        }
+
+        #restart-button:hover {
+            background-color: #ffa726;
+            transform: translateY(-2px);
+        }
+
+        #restart-button:active {
+            transform: translateY(0);
+        }
+
+        /* Responsive adjustments for smaller screens */
+        @media (max-width: 500px) {
+            .game-container {
+                padding: 15px;
+            }
+            h1 {
+                font-size: 2rem;
+            }
+            .card {
+                height: 80px;
+            }
+            .card .card-inner {
+                font-size: 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <h1>Find the Pairs!</h1>
+    <p id="game-status">Match the emojis to win!</p>
+    <div class="game-board" id="game-board"></div>
+    <button id="restart-button">Play Again</button>
+</div>
+
+<script>
+    // Game state variables
+    let firstCard = null;
+    let secondCard = null;
+    let lockBoard = false; // Prevents clicking more than two cards
+    let matchedPairs = 0;
+    const totalPairs = 8;
+    
+    // The list of emojis for the cards
+    const emojis = ['🍇', '🍎', '🍋', '🍉', '🍌', '🍓', '🍍', '🍑'];
+
+    // Get DOM elements
+    const gameBoard = document.getElementById('game-board');
+    const restartButton = document.getElementById('restart-button');
+    const gameStatus = document.getElementById('game-status');
+
+    /**
+     * Shuffles an array randomly.
+     * @param {Array} array The array to shuffle.
+     * @returns {Array} The shuffled array.
+     */
+    function shuffleArray(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    }
+
+    /**
+     * Creates the card elements and appends them to the game board.
+     */
+    function createCards() {
+        // Create a duplicated array of emojis and shuffle them
+        const cards = shuffleArray([...emojis, ...emojis]);
+        gameBoard.innerHTML = ''; // Clear the board for a new game
+
+        // Loop through the shuffled cards to create the HTML elements
+        cards.forEach((emoji, index) => {
+            const card = document.createElement('div');
+            card.classList.add('card');
+            card.dataset.emoji = emoji; // Store the emoji on the card element
+
+            // Create the inner, front, and back faces of the card
+            const cardInner = document.createElement('div');
+            cardInner.classList.add('card-inner');
+
+            const cardFront = document.createElement('div');
+            cardFront.classList.add('card-front');
+
+            const cardBack = document.createElement('div');
+            cardBack.classList.add('card-back');
+            cardBack.textContent = emoji;
+
+            cardInner.appendChild(cardFront);
+            cardInner.appendChild(cardBack);
+            card.appendChild(cardInner);
+
+            // Add a click event listener to each card
+            card.addEventListener('click', handleCardClick);
+            gameBoard.appendChild(card);
+        });
+    }
+
+    /**
+     * Handles the click event on a card.
+     * @param {Event} event The click event object.
+     */
+    function handleCardClick(event) {
+        // Do nothing if the board is locked or the card is already flipped
+        if (lockBoard || event.currentTarget.classList.contains('flipped')) {
+            return;
+        }
+
+        const clickedCard = event.currentTarget;
+        clickedCard.classList.add('flipped');
+
+        if (!firstCard) {
+            // First card clicked
+            firstCard = clickedCard;
+        } else {
+            // Second card clicked
+            secondCard = clickedCard;
+            lockBoard = true; // Lock the board to prevent more clicks
+            checkForMatch();
+        }
+    }
+
+    /**
+     * Checks if the two flipped cards are a match.
+     */
+    function checkForMatch() {
+        const isMatch = firstCard.dataset.emoji === secondCard.dataset.emoji;
+
+        if (isMatch) {
+            // Cards match, keep them flipped and add a matched class
+            matchedPairs++;
+            firstCard.classList.add('matched');
+            secondCard.classList.add('matched');
+            resetBoard(); // Reset for the next turn
+            checkWinCondition();
+        } else {
+            // Cards don't match, flip them back over after a short delay
+            setTimeout(() => {
+                firstCard.classList.remove('flipped');
+                secondCard.classList.remove('flipped');
+                resetBoard(); // Reset for the next turn
+            }, 1000);
+        }
+    }
+
+    /**
+     * Resets the game state variables for the next turn.
+     */
+    function resetBoard() {
+        firstCard = null;
+        secondCard = null;
+        lockBoard = false;
+    }
+
+    /**
+     * Checks if all cards have been matched.
+     */
+    function checkWinCondition() {
+        if (matchedPairs === totalPairs) {
+            gameStatus.textContent = '🥳 You Won! All pairs found!';
+        }
+    }
+
+    /**
+     * Initializes a new game.
+     */
+    function startGame() {
+        matchedPairs = 0;
+        gameStatus.textContent = 'Match the emojis to win!';
+        createCards();
+    }
+
+    // Add event listener for the restart button
+    restartButton.addEventListener('click', startGame);
+
+    // Start the game when the page loads
+    window.onload = startGame;
+
+</script>
+
+</body>
+</html>
